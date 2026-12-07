@@ -1,10 +1,13 @@
 # Reusable AI PR Review Workflow
 
-Shared PR review workflow for `northpixelworks` repositories. Defaults to **Claude** (via your Claude Pro/Max subscription token) and can be switched to `codex`, `gemini`, or `off` at any time.
+Shared automatic PR review workflow for `northpixelworks` repositories. Defaults to **Claude** (via your Claude Pro/Max subscription token) and can be switched to `codex`, `gemini`, or `off` at any time.
+
+- Automatically skips **draft PRs**, **fork PRs**, and **bot PRs** (e.g., Dependabot).
+- Safely skips with a warning (without failing CI) if the active reviewer's secret isn't set yet.
 
 ## Add to any repository
 
-1. Copy this into `.github/workflows/ai-pr-review.yml` in the target repo:
+1. Add `.github/workflows/ai-pr-review.yml` to the target repository:
 
 ```yaml
 name: AI PR Review
@@ -34,17 +37,33 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
 ```
 
-2. Add your Claude subscription token (one-time per repo):
+2. Set the secret for your active reviewer on that repository:
 
-```bash
-claude setup-token
-gh secret set CLAUDE_CODE_OAUTH_TOKEN -R northpixelworks/<repo>
-```
+- **Claude (Pro/Max subscription — default):**
+  ```bash
+  claude setup-token
+  gh secret set CLAUDE_CODE_OAUTH_TOKEN -R northpixelworks/<repo>
+  ```
+- **Codex (OpenAI API key):**
+  ```bash
+  gh secret set OPENAI_API_KEY -R northpixelworks/<repo>
+  ```
+  *(If using a ChatGPT Plus/Pro subscription without API billing, set `AI_REVIEWER=off` and enable the native Codex GitHub App instead.)*
+- **Gemini (API key):**
+  ```bash
+  gh secret set GEMINI_API_KEY -R northpixelworks/<repo>
+  ```
 
 ## Switching reviewers later
 
-- **Per repo:** set a repository variable `AI_REVIEWER` to `claude`, `codex`, `gemini`, or `off`:
+- **Per repo:** set the repository variable `AI_REVIEWER` to `claude`, `codex`, `gemini`, or `off`:
   ```bash
   gh variable set AI_REVIEWER --body "codex" -R northpixelworks/<repo>
   ```
-- **Across all repos at once:** update the `default:` value of `reviewer` in `.github/workflows/ai-pr-review.yml` in this repo (for repos that don't set `vars.AI_REVIEWER`).
+- **Across all repos at once:** in `.github/workflows/ai-pr-review.yml` in this repo, move `|| inputs.reviewer == ''` onto whichever job (`claude-review`, `codex-review`, or `gemini-review`) you want as the new default (every repo without `AI_REVIEWER` set inherits it immediately).
+
+## Optional inputs
+
+In the caller workflow's `with:` block you can also pass:
+- `model`: override the model for the active reviewer.
+- `extra_instructions`: repository-specific review guidelines.
